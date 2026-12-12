@@ -225,6 +225,10 @@ def main():
             return url
         if url.rstrip("/") in pages:
             return url.rstrip("/") + "/"
+        # 静态资源（图片/CSS/JS/字体）直接查文件
+        if re.search(r"\.[a-z0-9]{2,5}$", url, re.I):
+            if (DIST / url.lstrip("/")).exists():
+                return url
         return None
 
     inbound = Counter()

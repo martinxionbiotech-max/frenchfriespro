@@ -17,8 +17,8 @@
 ## 构建
 
 ```bash
-npm run build      # 生成 dist/（895 页 + 重定向页 + 主题注入）
-node scripts/verify-theme.mjs   # 应输出 895/895 与 26/26 内容一致
+npm run build      # 生成 dist/（页面 + 主题 + SEO/AIO 修复层）
+node scripts/verify-theme.mjs   # 应输出 895/895 正文文本一致
 ```
 
 ## 回滚

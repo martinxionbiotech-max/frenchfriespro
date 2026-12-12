@@ -2724,3 +2724,48 @@ input[type="radio"] + label {
 nav.trp-floating-switcher {
   display: none !important;
 }
+
+/* --------------------------------------------------------------------------
+   编辑立场块（In our view）
+   -------------------------------------------------------------------------- */
+.seo-stance {
+  margin: 2.5rem 0 1rem;
+  padding: 1.5rem 1.75rem;
+  background: var(--cream);
+  border-left: 4px solid var(--amber);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.seo-stance h2 {
+  margin-bottom: 0.6rem;
+  font-size: 1.15rem;
+}
+
+.seo-stance h2::after {
+  content: none;
+}
+
+.seo-stance p {
+  margin: 0;
+  max-width: 70ch;
+  color: var(--ink);
+}
+
+/* 页脚法律链接行 */
+.seo-legal-links {
+  margin: 14px 0 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.7;
+  color: rgba(250, 246, 238, 0.72);
+}
+
+.seo-legal-links a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.seo-legal-links a:hover {
+  color: var(--amber);
+}
