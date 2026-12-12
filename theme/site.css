@@ -2716,3 +2716,11 @@ input[type="radio"] + label {
   background: var(--amber-dark);
   transform: translateY(-1px);
 }
+
+/* --------------------------------------------------------------------------
+   TranslatePress 右下角浮动语言卡片：按要求隐藏（仅 CSS，不动页面结构）
+   -------------------------------------------------------------------------- */
+.trp-language-switcher.trp-floating-switcher,
+nav.trp-floating-switcher {
+  display: none !important;
+}
