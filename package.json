@@ -4,14 +4,10 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro build",
-    "postbuild": "node scripts/postbuild.mjs",
-    "preview": "astro preview",
-    "astro": "astro"
+    "build": "node scripts/build-static.mjs",
+    "postbuild": "node scripts/postbuild.mjs"
   },
-  "dependencies": {
-    "@astrojs/sitemap": "^3.7.6",
-    "astro": "^7.4.13"
+  "engines": {
+    "node": ">=22.23.4"
   }
 }
