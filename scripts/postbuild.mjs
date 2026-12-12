@@ -6,3 +6,4 @@ const dist = new URL('../dist/', import.meta.url);
 const source = new URL('sitemap-index.xml', dist);
 const target = new URL('sitemap_index.xml', dist);
 if (fs.existsSync(source)) fs.copyFileSync(source, target);
+

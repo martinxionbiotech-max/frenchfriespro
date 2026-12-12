@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build-static.mjs",
-    "postbuild": "node scripts/postbuild.mjs"
+    "postbuild": "node scripts/postbuild.mjs && node scripts/inject-theme.mjs"
   },
   "engines": {
     "node": ">=22.23.4"
