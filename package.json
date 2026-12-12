@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build-static.mjs",
-    "postbuild": "node scripts/postbuild.mjs && node scripts/inject-theme.mjs && python3 scripts/legal-pages.py dist && python3 scripts/apply-stance.py dist && python3 scripts/seo-fix.py dist"
+    "postbuild": "node scripts/postbuild.mjs && node scripts/inject-theme.mjs && python3 scripts/legal-pages.py dist && python3 scripts/content-expand.py dist && python3 scripts/contact-i18n.py dist && python3 scripts/apply-stance.py dist && python3 scripts/translate-stance.py dist && python3 scripts/seo-fix.py dist"
   },
   "engines": {
     "node": ">=22.23.4"

@@ -564,6 +564,61 @@ def main() -> None:
         f.write_text(h)
         xdefault += 1
 
+    # 1c2) 归档/标签/作者/embed 页统一 noindex（薄页，不进索引）
+    ARCHIVE_HINTS = ("/product-tag/", "/tag/", "/author/", "/embed/", "/제품+태그/", "/тег/",
+                     "/etiqueta/", "/étiquette/", "/produkt-tag/", "/タグ/", "/태그/", "/علامة",
+                     "/brand/", "/品牌/", "/marca/", "/marque/", "/marke/", "/бренд/", "/merk/", "/브랜드/")
+    archive_noindex = 0
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        url = unquote(url_of(f))
+        if not any(h in url for h in ARCHIVE_HINTS):
+            continue
+        h = f.read_text(errors="ignore")
+        if re.search(r'<meta\s+name="robots"\s+content="[^"]*noindex', h, re.I):
+            continue
+        if re.search(r'<meta\s+name="robots"', h, re.I):
+            h = re.sub(r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
+                       '<meta name="robots" content="noindex, follow">', h, count=1, flags=re.I)
+        else:
+            h = h.replace("</head>", '<meta name="robots" content="noindex, follow">\n</head>', 1)
+        f.write_text(h)
+        archive_noindex += 1
+
+    # 1c3) FAQPage 结构化数据：从页面上已有的问句标题自动抽取（答案 ≥110 字符）
+    faq_added = 0
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        h = f.read_text(errors="ignore")
+        if "FAQPage" in h:
+            continue
+        rm = re.search(r'<meta\s+name="robots"\s+content="([^"]*)"', h, re.I)
+        if rm and "noindex" in rm.group(1).lower():
+            continue
+        blocks = re.split(r"(?=<h[23]\b)", h, flags=re.I)
+        pairs = []
+        for blk in blocks:
+            hm = re.match(r"<h[23]\b[^>]*>(.*?)</h[23]>(.*)", blk, re.S | re.I)
+            if not hm:
+                continue
+            q = clean_text(hm.group(1)).strip()
+            if not q.endswith("?") or not (8 <= len(q) <= 160):
+                continue
+            a = clean_text(re.split(r"<h[23]\b", hm.group(2), flags=re.I)[0]).strip()
+            if len(a) < 110:
+                continue
+            pairs.append({"@type": "Question", "name": q,
+                          "acceptedAnswer": {"@type": "Answer", "text": a[:600]}})
+        if len(pairs) < 2:
+            continue
+        ld = json.dumps({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": pairs},
+                        ensure_ascii=False)
+        h = h.replace("</head>", f'<script type="application/ld+json">{ld}</script>\n</head>', 1)
+        f.write_text(h)
+        faq_added += 1
+
     # 6) sitemap 重建
     entries = []
     for f in DIST.rglob("*.html"):
@@ -639,8 +694,13 @@ def main() -> None:
         (f.parent / "index.md").write_text(md)
         side += 1
 
+    # 9) _redirects（Cloudflare Pages 等平台可直接生效的 301）
+    red_lines = [f"{u} {c} 301" for u, c in sorted(dup_map.items())]
+    (DIST / "_redirects").write_text("\n".join(red_lines) + "\n")
+
     print(f"titles {fixed_title} | desc {fixed_desc} | h1 {fixed_h1} | alt {fixed_alt} | robots {fixed_robots}")
-    print(f"duplicates noindex {dedup_noindex} | links rewritten {links_rewritten} | hreflang removed {hreflang_removed}")
+    print(f"duplicates noindex {dedup_noindex} | archive noindex {archive_noindex} | faq +{faq_added} | redirects {len(red_lines)}")
+    print(f"links rewritten {links_rewritten} | hreflang removed {hreflang_removed}")
     print(f"desc deduped {desc_fixed} | padded {desc_padded} | retagged {desc_retagged} | x-default added {xdefault}")
     print(f"sitemap urls {len(entries)} | sidecars {side} | llms.txt written")
 

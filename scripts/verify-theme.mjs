@@ -12,7 +12,7 @@ const pages = JSON.parse(fs.readFileSync(path.join(root, 'src/data/pages.json'),
 function bodyText(html) {
   const body = (html.match(/<body\b[^>]*>([\s\S]*?)<\/body>/i) || [, html])[1];
   return body
-    .replace(/<section[^>]*data-seo-stance[^>]*>[\s\S]*?<\/section>/gi, ' ')
+    .replace(/<section[^>]*data-(?:seo-stance|contact-expand|seo-expand)[^>]*>[\s\S]*?<\/section>/gi, ' ')
     .replace(/<p[^>]*class="seo-legal-links"[^>]*>[\s\S]*?<\/p>/gi, ' ')
     .replace(/<h1[^>]*class="seo-page-title"[^>]*>[\s\S]*?<\/h1>/gi, ' ')
     .replace(/<(script|style|noscript)\b[\s\S]*?<\/\1>/gi, ' ')

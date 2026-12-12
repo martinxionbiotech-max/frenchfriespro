@@ -27,8 +27,12 @@ PAGES = {
         <p>Pages load web fonts from Google Fonts. When your browser requests those files, Google receives technical information such as your IP address. We do not control Google's cookies or retention; see Google's privacy policy for details.</p>
         <h2>4. Managing cookies</h2>
         <p>You can block or delete cookies in your browser settings. Blocking essential cookies may affect language switching and security features. Browser help pages explain how to manage cookies for Chrome, Safari, Firefox and Edge.</p>
-        <h2>5. Changes and contact</h2>
-        <p>We review this policy when the site's technology changes. Questions can be sent to <a href="mailto:martin@dinweys.com">martin@dinweys.com</a>.</p>
+        <h2>5. Retention</h2>
+        <p>Essential cookies last for the session or, for a language preference, up to twelve months. Preference cookies are refreshed when you change a setting. We do not keep advertising identifiers because this edition does not set advertising cookies.</p>
+        <h2>6. Your choices</h2>
+        <p>You can accept, block or delete cookies in your browser. Blocking all cookies may break language switching and some security features. Where local law gives you a right to access, correct or delete personal data, send the request to the contact address below and we will respond within the period required by that law.</p>
+        <h2>7. Changes and contact</h2>
+        <p>We review this policy when the site's technology changes and will update the effective date above. Questions can be sent to <a href="mailto:martin@dinweys.com">martin@dinweys.com</a> or by post to the registered address on the contact page.</p>
         """,
     ),
     "accessibility": (
@@ -48,7 +52,13 @@ PAGES = {
         </ul>
         <h2>3. Known limitations</h2>
         <p>Some older PDF documents and third-party embedded media were published before this accessibility work and may not be fully tagged. If a document is essential to your enquiry, contact us and we will provide the information in another format.</p>
-        <h2>4. Feedback</h2>
+        <h2>4. Standards and testing</h2>
+        <p>We check the public pages with keyboard-only navigation, a screen reader, automated contrast checks and browser zoom up to 200%. These checks are repeated when the design or navigation changes. Automated tools catch only part of the problem, so manual checks remain part of the process.</p>
+        <h2>5. Third-party content</h2>
+        <p>Some pages embed fonts or media served by other providers. We choose providers that support accessible delivery, but we cannot control changes they make to their players or players' keyboard behaviour.</p>
+        <h2>6. Formal complaints</h2>
+        <p>If a response does not resolve the issue, ask for it to be escalated in writing. We will record the page, the barrier and the fix, and we will tell you when the fix is live. Buyers who need a document in an alternative format for a tender can request it at the same address.</p>
+        <h2>7. Feedback</h2>
         <p>If you meet a barrier, tell us the page and what happened: <a href="mailto:martin@dinweys.com">martin@dinweys.com</a>. We aim to respond within five working days and will describe the fix or a workaround.</p>
         """,
     ),
@@ -66,8 +76,12 @@ PAGES = {
         <p>Links to third-party sites are provided for reference. We do not control their content and are not responsible for their accuracy or availability.</p>
         <h2>4. Liability</h2>
         <p>We take care to keep this site accurate, but we do not warrant that every page is complete or current. To the extent permitted by law, we are not liable for loss arising from reliance on general information published here.</p>
-        <h2>5. Contact</h2>
-        <p>Questions about a statement on this site: <a href="mailto:martin@dinweys.com">martin@dinweys.com</a>.</p>
+        <h2>5. Trademarks</h2>
+        <p>Brand names, logos and product names mentioned on this site belong to their respective owners. A reference to another manufacturer or product is for comparison or explanation only and does not imply endorsement, partnership or supply.</p>
+        <h2>6. Changes to this notice</h2>
+        <p>We may update this notice when products, suppliers or the legal environment change. The version published on this page is the current one; the date of the last revision appears in the page metadata.</p>
+        <h2>7. Contact</h2>
+        <p>Questions about a statement on this site: <a href="mailto:martin@dinweys.com">martin@dinweys.com</a>. For contractual matters, use the contact named in your order confirmation rather than this general address.</p>
         """,
     ),
 }
