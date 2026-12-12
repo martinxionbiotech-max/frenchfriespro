@@ -269,7 +269,7 @@ def main():
     # ---- 标题/描述 ----
     def desc_ok(desc, lang):
         if lang in ("zh", "ja", "ko"):
-            return 40 <= len(desc) <= 90
+            return 40 <= len(CJK_RE.findall(desc)) <= 90
         if lang in ("ru", "ar"):
             return 18 <= len(WORD_RE.findall(desc)) <= 28
         return 140 <= len(desc) <= 155

@@ -52,6 +52,19 @@ def clean_text(raw: str) -> str:
     return re.sub(r"\s+", " ", raw).strip()
 
 
+def esc(s: str) -> str:
+    return (s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;"))
+
+
+def clamp_desc(text: str, lang: str) -> str:
+    d = clean_desc(text)
+    if lang in CJK_LANGS:
+        return fit_cjk(d) if len(CJK_RE.findall(d)) > 90 else d
+    if lang in ("ru", "ar"):
+        return fit_words(d)
+    return fit_latin(d)
+
+
 def main_text(html: str) -> str:
     m = re.search(r"<main\b[^>]*>(.*?)</main>", html, re.S | re.I)
     body = m.group(1) if m else html
@@ -186,11 +199,11 @@ def ensure_alt(tag: str, page_title: str) -> str:
     alt = stem or page_title
     alt = alt[:120]
     if re.search(r"\balt=", tag):
-        return re.sub(r'\balt="[^"]*"', f'alt="{H.escape(alt)}"', tag)
+        return re.sub(r'\balt="[^"]*"', f'alt="{esc(alt)}"', tag)
     body = tag[:-1].rstrip()
     if body.endswith("/"):
         body = body[:-1].rstrip()
-    return body + f' alt="{H.escape(alt)}">'
+    return body + f' alt="{esc(alt)}">'
 
 
 def main() -> None:
@@ -217,7 +230,7 @@ def main() -> None:
         if title:
             new = with_brand(shorten_title(title, lang), lang)
             if new != title:
-                html = re.sub(r"<title>.*?</title>", f"<title>{H.escape(new)}</title>", html, count=1, flags=re.S | re.I)
+                html = re.sub(r"<title>.*?</title>", f"<title>{esc(new)}</title>", html, count=1, flags=re.S | re.I)
                 title = new
                 fixed_title += 1
                 changed = True
@@ -237,7 +250,7 @@ def main() -> None:
         if not ok:
             newdesc = make_desc(html, title, lang)
             if newdesc and newdesc != desc:
-                tag = f'<meta name="description" content="{H.escape(newdesc)}">'
+                tag = f'<meta name="description" content="{esc(newdesc)}">'
                 if dm:
                     html = html[: dm.start()] + tag + html[dm.end() :]
                 else:
@@ -257,7 +270,7 @@ def main() -> None:
                 block = re.sub(r"</h2>$", "</h1>", block, flags=re.I)
                 html = html[: m2.start()] + block + html[m2.end() :]
             else:
-                h1 = f'<h1 class="seo-page-title">{H.escape(title)}</h1>'
+                h1 = f'<h1 class="seo-page-title">{esc(title)}</h1>'
                 html = re.sub(r"(<main\b[^>]*>)", lambda m: m.group(1) + h1, html, count=1, flags=re.I)
             fixed_h1 += 1
             changed = True
@@ -329,8 +342,227 @@ def main() -> None:
             used.add(cand)
             if cand != t:
                 h = f.read_text(errors="ignore")
-                h = re.sub(r"<title>.*?</title>", f"<title>{H.escape(cand)}</title>", h, count=1, flags=re.S | re.I)
+                h = re.sub(r"<title>.*?</title>", f"<title>{esc(cand)}</title>", h, count=1, flags=re.S | re.I)
                 f.write_text(h)
+
+    # 1c) 同文异 URL：非 self-canonical 的页面加 noindex，并把内链改到规范 URL
+    dup_map = {}
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        h = f.read_text(errors="ignore")
+        if re.search(r'http-equiv=["\']?refresh', h, re.I):
+            continue
+        cm = re.search(r'<link\s+rel="canonical"\s+href="([^"]+)"', h, re.I)
+        if not cm:
+            continue
+        url = url_of(f)
+        canon = unquote(cm.group(1))
+        if canon.startswith(SITE):
+            cpath = canon[len(SITE):] or "/"
+        else:
+            continue
+        if cpath.rstrip("/") != url.rstrip("/"):
+            dup_map[url] = cpath
+
+    dedup_noindex = 0
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        url = url_of(f)
+        if url not in dup_map:
+            continue
+        h = f.read_text(errors="ignore")
+        if re.search(r'<meta\s+name="robots"\s+content="[^"]*noindex', h, re.I):
+            continue
+        h = re.sub(r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
+                   '<meta name="robots" content="noindex, follow">', h, count=1, flags=re.I)
+        f.write_text(h)
+        dedup_noindex += 1
+
+    # 内链改写到规范 URL（只改页面里的 <a href>，不动 canonical/hreflang）
+    def rewrite_href(m):
+        pre, href, post = m.group(1), m.group(2), m.group(3)
+        if href.startswith(("mailto:", "tel:", "#", "javascript:", "data:")):
+            return m.group(0)
+        p = urlparse(H.unescape(href))
+        if p.netloc and "frenchfriespro.com" not in p.netloc:
+            return m.group(0)
+        path = unquote(p.path or "/")
+        if not path.startswith("/"):
+            path = "/" + path
+        if not path.endswith("/") and not re.search(r"\.[a-z0-9]{2,5}$", path, re.I):
+            path += "/"
+        target = dup_map.get(path)
+        if not target:
+            return m.group(0)
+        frag = f"#{p.fragment}" if p.fragment else ""
+        return f"{pre}{quote(target)}{frag}{post}"
+
+    links_rewritten = 0
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        h = f.read_text(errors="ignore")
+        new = re.sub(r'(<a\b[^>]*\bhref=")([^"]+)(")', rewrite_href, h)
+        if new != h:
+            f.write_text(new)
+            links_rewritten += 1
+
+    # 1d) hreflang 去重：同时存在 en 与 en-US 等短码时，删掉短码
+    hreflang_removed = 0
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        h = f.read_text(errors="ignore")
+        tags = re.findall(r'<link[^>]+rel="alternate"[^>]+hreflang="([^"]+)"[^>]*>', h, re.I)
+        if not tags:
+            continue
+        pairs = {"en": "en-US", "zh": "zh-TW", "es": "es-ES", "de": "de-DE", "fr": "fr-FR",
+                 "pt": "pt-BR", "ru": "ru-RU", "ko": "ko-KR"}
+        drop = [short for short, long in pairs.items() if short in tags and long in tags]
+        if not drop:
+            continue
+        for short in drop:
+            h, n = re.subn(r'<link[^>]+rel="alternate"[^>]+hreflang="' + short + r'"[^>]*>\s*', "", h, flags=re.I)
+            hreflang_removed += n
+        f.write_text(h)
+
+    # 1e) 描述去重：同一描述出现在多页时，用页面标题作前缀并重新收敛长度
+    desc_groups = {}
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        h = f.read_text(errors="ignore")
+        rm = re.search(r'<meta\s+name="robots"\s+content="([^"]*)"', h, re.I)
+        if rm and "noindex" in rm.group(1).lower():
+            continue
+        dm = re.search(r'<meta\s+name="description"\s+content="(.*?)"\s*/?>', h, re.S | re.I)
+        if dm:
+            desc_groups.setdefault(H.unescape(dm.group(1)), []).append(f)
+    desc_fixed = 0
+    for desc, files in desc_groups.items():
+        if len(files) < 2:
+            continue
+        for f in files:
+            h = f.read_text(errors="ignore")
+            lang = lang_of(url_of(f))
+            tm = re.search(r"<title>(.*?)</title>", h, re.S | re.I)
+            title = H.unescape(tm.group(1)) if tm else ""
+            if title and desc.lower().startswith(title.lower()):
+                curated = desc
+            else:
+                curated = clamp_desc((title + ". " + desc).strip(), lang)
+            if curated == desc:
+                curated = clamp_desc((title + ". Dinweys frozen french fries. " + desc).strip(), lang)
+            h = re.sub(r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',
+                       f'<meta name="description" content="{esc(curated)}">', h, count=1, flags=re.I)
+            f.write_text(h)
+            desc_fixed += 1
+
+    # 1e2) 描述边界兜底：极少数页面差几个字/词，补一句品牌短句后收敛
+    PAD = {
+        "en": " Dinweys bulk supply.",
+        "fr": " Dinweys en gros.",
+        "es": " Dinweys al por mayor.",
+        "de": " Dinweys Großhandel.",
+        "pt": " Dinweys no atacado.",
+        "ru": " Dinweys оптом.",
+        "ar": " Dinweys بالجملة.",
+        "ko": " Dinweys 대량 공급.",
+        "ja": " Dinweys 一括供給。",
+        "zh": " Dinweys 批量供应。",
+    }
+    desc_padded = 0
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        h = f.read_text(errors="ignore")
+        rm = re.search(r'<meta\s+name="robots"\s+content="([^"]*)"', h, re.I)
+        if rm and "noindex" in rm.group(1).lower():
+            continue
+        dm = re.search(r'<meta\s+name="description"\s+content="(.*?)"\s*/?>', h, re.S | re.I)
+        if not dm:
+            continue
+        desc = H.unescape(dm.group(1))
+        lang = lang_of(url_of(f))
+        if lang in CJK_LANGS:
+            n = len(CJK_RE.findall(desc))
+            if 40 <= n <= 90:
+                continue
+            new = desc + PAD.get(lang, "")
+            new = clamp_desc(new, lang) if len(CJK_RE.findall(new)) > 90 else new
+        elif lang in ("ru", "ar"):
+            n = len(WORD_RE.findall(desc))
+            if 18 <= n <= 28:
+                continue
+            new = desc + PAD.get(lang, "")
+            if len(WORD_RE.findall(new)) > 28:
+                new = " ".join(WORD_RE.findall(new)[:28])
+        else:
+            if 140 <= len(desc) <= 155:
+                continue
+            new = desc + PAD.get(lang, "")
+            if len(new) > 155:
+                new = new[:155].rsplit(" ", 1)[0]
+        if new != desc:
+            h = re.sub(r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',
+                       f'<meta name="description" content="{esc(new)}">', h, count=1, flags=re.I)
+            f.write_text(h)
+            desc_padded += 1
+
+    # 1e3) 跨语言/同语言重复描述：追加语言或 slug 标识，确保唯一
+    LANG_TAG = {
+        "en": "English edition.", "fr": "Édition française.", "es": "Edición en español.",
+        "de": "Deutsche Ausgabe.", "pt": "Edição em português.", "ru": "Русское издание.",
+        "ar": "النسخة العربية.", "zh": "中文版。", "ja": "日本語版。", "ko": "한국어판.",
+    }
+    groups2 = {}
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        h = f.read_text(errors="ignore")
+        rm = re.search(r'<meta\s+name="robots"\s+content="([^"]*)"', h, re.I)
+        if rm and "noindex" in rm.group(1).lower():
+            continue
+        dm = re.search(r'<meta\s+name="description"\s+content="(.*?)"\s*/?>', h, re.S | re.I)
+        if dm:
+            groups2.setdefault(H.unescape(dm.group(1)), []).append(f)
+    desc_retagged = 0
+    for desc, files in groups2.items():
+        if len(files) < 2:
+            continue
+        langs = {lang_of(url_of(f)) for f in files}
+        for f in files:
+            h = f.read_text(errors="ignore")
+            lang = lang_of(url_of(f))
+            if len(langs) > 1:
+                tag = LANG_TAG.get(lang, lang)
+            else:
+                seg = [s for s in unquote(url_of(f)).split("/") if s]
+                tag = re.sub(r"[-_]+", " ", seg[-1])[:20] if seg else lang
+            new = clamp_desc((desc + " " + tag).strip(), lang)
+            if new == desc:
+                new = clamp_desc((tag + " " + desc).strip(), lang)
+            h = re.sub(r'<meta\s+name="description"\s+content="[^"]*"\s*/?>',
+                       f'<meta name="description" content="{esc(new)}">', h, count=1, flags=re.I)
+            f.write_text(h)
+            desc_retagged += 1
+
+    # 1f) hreflang x-default：指向英文版本
+    xdefault = 0
+    for f in DIST.rglob("*.html"):
+        if "/theme/" in f.as_posix():
+            continue
+        h = f.read_text(errors="ignore")
+        if 'hreflang="x-default"' in h:
+            continue
+        m = re.search(r'<link[^>]+hreflang="(?:en-US|en)"[^>]+href="([^"]+)"[^>]*>', h, re.I)
+        if not m:
+            continue
+        h = h.replace(m.group(0), m.group(0) + f'\n<link rel="alternate" hreflang="x-default" href="{m.group(1)}" />', 1)
+        f.write_text(h)
+        xdefault += 1
 
     # 6) sitemap 重建
     entries = []
@@ -408,6 +640,8 @@ def main() -> None:
         side += 1
 
     print(f"titles {fixed_title} | desc {fixed_desc} | h1 {fixed_h1} | alt {fixed_alt} | robots {fixed_robots}")
+    print(f"duplicates noindex {dedup_noindex} | links rewritten {links_rewritten} | hreflang removed {hreflang_removed}")
+    print(f"desc deduped {desc_fixed} | padded {desc_padded} | retagged {desc_retagged} | x-default added {xdefault}")
     print(f"sitemap urls {len(entries)} | sidecars {side} | llms.txt written")
 
 
